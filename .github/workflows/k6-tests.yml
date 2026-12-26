@@ -1,0 +1,146 @@
+name: k6 tests
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: k6-tests
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      SPRINT: sprint5
+      DISABLE_LOGGING: "true"
+      COMPOSE_FILE: ${{ github.workspace }}/toolshop/docker-compose.prod.yml
+      K6_WEB_DASHBOARD: "true"
+    outputs:
+      has_report: ${{ steps.index.outputs.exists }}
+    steps:
+      - name: Check out tests
+        uses: actions/checkout@v7
+
+      - name: Check out Toolshop
+        uses: actions/checkout@v7
+        with:
+          repository: testsmith-io/practice-software-testing
+          ref: 296d0fb21366e36fa8feab0b1f1c6127ca1fe004
+          path: toolshop
+
+      # The Toolshop web image is not built for the runner's CPU, so emulate it.
+      - name: Set up CPU emulation
+        uses: docker/setup-qemu-action@v4
+
+      # The cron service is not started, the same as in local runs.
+      - name: Start Toolshop
+        run: docker compose up -d mariadb laravel-api web
+
+      - name: Seed database
+        run: |
+          for i in $(seq 1 30); do
+            docker compose exec -T mariadb mysqladmin ping -h localhost -uroot -proot --silent && break
+            sleep 2
+          done
+          for i in $(seq 1 10); do
+            docker compose exec -T laravel-api php artisan migrate:fresh --seed --force && break
+            [ "$i" = 10 ] && exit 1
+            sleep 5
+          done
+          docker compose exec -T laravel-api sh -c "php artisan invoice:remove && php artisan queue:clear --force && php artisan cache:clear"
+
+      - name: Wait for API
+        run: curl --fail --silent --show-error --retry 30 --retry-delay 2 --retry-all-errors http://localhost:8091/status
+
+      - name: Set up k6
+        uses: grafana/setup-k6-action@v1
+        with:
+          k6-version: "2.4.0"
+
+      - name: Smoke test
+        id: smoke
+        env:
+          K6_WEB_DASHBOARD_EXPORT: report/smoke.html
+        run: |
+          mkdir -p report
+          k6 run --quiet tests/smoke.js
+
+      - name: Load test (browse and search)
+        id: browse
+        if: ${{ !cancelled() && steps.smoke.outcome == 'success' }}
+        env:
+          K6_WEB_DASHBOARD_EXPORT: report/load-browse.html
+        run: k6 run --quiet tests/load-browse.js
+
+      - name: Load test (cart and checkout)
+        id: checkout
+        if: ${{ !cancelled() && steps.smoke.outcome == 'success' }}
+        env:
+          K6_WEB_DASHBOARD_EXPORT: report/load-checkout.html
+        run: |
+          docker compose exec -T laravel-api sh -c "php artisan migrate:fresh --seed --force && php artisan invoice:remove && php artisan queue:clear --force && php artisan cache:clear"
+          k6 run --quiet tests/load-checkout.js
+
+      - name: Build index page
+        id: index
+        if: ${{ !cancelled() }}
+        env:
+          SMOKE: ${{ steps.smoke.outcome }}
+          BROWSE: ${{ steps.browse.outcome }}
+          CHECKOUT: ${{ steps.checkout.outcome }}
+        run: |
+          [ -d report ] || exit 0
+          row() {
+            case "$3" in
+              success) result="Passed" ;;
+              failure) result="Failed" ;;
+              *) result="Not run" ;;
+            esac
+            if [ -f "report/$2" ]; then name="<a href=\"$2\">$1</a>"; else name="$1"; fi
+            echo "<tr><td>$name</td><td>$result</td></tr>"
+          }
+          {
+            echo '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+            echo '<meta name="viewport" content="width=device-width, initial-scale=1">'
+            echo '<title>Toolshop performance test report</title>'
+            echo '<style>body{font-family:sans-serif;max-width:40rem;margin:2rem auto;padding:0 1rem}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:.6rem;text-align:left}</style>'
+            echo '</head><body><h1>Toolshop performance test report</h1>'
+            echo "<p>Run #$GITHUB_RUN_NUMBER on a GitHub Actions runner. Results do not represent production performance.</p>"
+            echo '<table><tr><th>Test</th><th>Thresholds</th></tr>'
+            row "Smoke" smoke.html "$SMOKE"
+            row "Load: browse and search" load-browse.html "$BROWSE"
+            row "Load: cart and checkout" load-checkout.html "$CHECKOUT"
+            echo '</table></body></html>'
+          } > report/index.html
+          echo "exists=true" >> "$GITHUB_OUTPUT"
+
+      - name: Upload report
+        if: ${{ !cancelled() && steps.index.outputs.exists == 'true' }}
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: report
+
+      - name: Show application logs on failure
+        if: failure()
+        run: docker compose logs --tail=100 laravel-api web
+
+  deploy:
+    needs: test
+    if: ${{ !cancelled() && needs.test.outputs.has_report == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
