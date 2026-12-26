@@ -68,15 +68,15 @@ jobs:
         env:
           K6_WEB_DASHBOARD_EXPORT: report/smoke.html
         run: |
-          mkdir -p report
-          k6 run --quiet tests/smoke.js
+          mkdir -p report summary
+          k6 run --quiet --summary-export=summary/smoke.json tests/smoke.js
 
       - name: Load test (browse and search)
         id: browse
         if: ${{ !cancelled() && steps.smoke.outcome == 'success' }}
         env:
           K6_WEB_DASHBOARD_EXPORT: report/load-browse.html
-        run: k6 run --quiet tests/load-browse.js
+        run: k6 run --quiet --summary-export=summary/load-browse.json tests/load-browse.js
 
       - name: Load test (cart and checkout)
         id: checkout
@@ -85,7 +85,7 @@ jobs:
           K6_WEB_DASHBOARD_EXPORT: report/load-checkout.html
         run: |
           docker compose exec -T laravel-api sh -c "php artisan migrate:fresh --seed --force && php artisan invoice:remove && php artisan queue:clear --force && php artisan cache:clear"
-          k6 run --quiet tests/load-checkout.js
+          k6 run --quiet --summary-export=summary/load-checkout.json tests/load-checkout.js
 
       - name: Build index page
         id: index
@@ -94,31 +94,7 @@ jobs:
           SMOKE: ${{ steps.smoke.outcome }}
           BROWSE: ${{ steps.browse.outcome }}
           CHECKOUT: ${{ steps.checkout.outcome }}
-        run: |
-          [ -d report ] || exit 0
-          row() {
-            case "$3" in
-              success) result="Passed" ;;
-              failure) result="Failed" ;;
-              *) result="Not run" ;;
-            esac
-            if [ -f "report/$2" ]; then name="<a href=\"$2\">$1</a>"; else name="$1"; fi
-            echo "<tr><td>$name</td><td>$result</td></tr>"
-          }
-          {
-            echo '<!doctype html><html lang="en"><head><meta charset="utf-8">'
-            echo '<meta name="viewport" content="width=device-width, initial-scale=1">'
-            echo '<title>Toolshop performance test report</title>'
-            echo '<style>body{font-family:sans-serif;max-width:40rem;margin:2rem auto;padding:0 1rem}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:.6rem;text-align:left}</style>'
-            echo '</head><body><h1>Toolshop performance test report</h1>'
-            echo "<p>Run #$GITHUB_RUN_NUMBER on a GitHub Actions runner. Results do not represent production performance.</p>"
-            echo '<table><tr><th>Test</th><th>Thresholds</th></tr>'
-            row "Smoke" smoke.html "$SMOKE"
-            row "Load: browse and search" load-browse.html "$BROWSE"
-            row "Load: cart and checkout" load-checkout.html "$CHECKOUT"
-            echo '</table></body></html>'
-          } > report/index.html
-          echo "exists=true" >> "$GITHUB_OUTPUT"
+        run: python3 tools/build-report.py
 
       - name: Upload report
         if: ${{ !cancelled() && steps.index.outputs.exists == 'true' }}
