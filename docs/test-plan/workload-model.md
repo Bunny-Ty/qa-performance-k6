@@ -32,7 +32,7 @@ The traffic split and user numbers are assumptions, as no production data is ava
 | Smoke | 1 | Constant | 1 min |
 | Load | 20 | Ramp up 2 min, hold 5 min, ramp down 1 min | 8 min |
 | Stress | 200 to 1000 | 200, 400, 600, 800, 1000 users, 2 min per step, ramp down 1 min | 11 min |
-| Spike | 10 to 100 | 10 users 1 min, jump to 100 in 10 s, hold 1 min, drop to 10 in 10 s, hold 2 min | 4 min 20 s |
+| Spike | 100 to 1000 | 100 users 1 min, jump to 1000 in 10 s, hold 1 min, drop to 100 in 10 s, hold 2 min | 4 min 20 s |
 
 ## 4. Thresholds
 
