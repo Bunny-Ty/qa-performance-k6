@@ -33,7 +33,7 @@ function step(name, status, method, path, body) {
 
 function browse() {
   const list = step('list products', 200, 'GET', '/products');
-  const product = randomItem(list.json('data').filter((p) => p.in_stock !== false));
+  const product = randomItem(list.json('data').filter((p) => p.in_stock !== false && p.name !== 'Thor Hammer')); // limited to one per cart
   step('search products', 200, 'QUERY', '/products/search', { q: randomItem(searchTerms) });
   step('view product', 200, 'GET', `/products/${product.id}`);
   return product.id;
