@@ -64,7 +64,7 @@ The workload model and thresholds will be defined separately before the load tes
 
 Entry:
 
-- All containers are running and GET /status returns 200
+- All containers except cron are running and GET /status returns 200
 - Test data has been reseeded
 - The smoke test passes
 
@@ -79,6 +79,7 @@ Exit:
 - Results are only comparable between runs on the same environment
 - Results do not represent production performance
 - GitHub Actions runners may give different results from the local machine
+- The cron container is stopped during tests because its queue workers used about 2 CPU cores at idle, and the web (nginx) container runs under ARM emulation, which may add response time
 
 ## 10. Deliverables
 
