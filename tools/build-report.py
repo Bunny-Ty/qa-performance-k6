@@ -13,8 +13,7 @@ TESTS = [
 LABELS = {"success": ("ok", "✓ Passed"), "failure": ("bad", "✗ Failed")}
 
 CSS = """
-:root{color-scheme:light dark;--bg:#f5f6fa;--card:#fff;--tx:#1c2030;--mu:#667085;--ln:#e4e7ee;--ac:#5b4bd6;--ok:#137a45;--okbg:#e3f6ec;--bad:#b42318;--badbg:#fde8e6}
-@media(prefers-color-scheme:dark){:root{--bg:#10131a;--card:#191e28;--tx:#e8eaf0;--mu:#9aa3b5;--ln:#2a3140;--ac:#a79bff;--ok:#6fdc9f;--okbg:#153224;--bad:#ff9d94;--badbg:#3a1b19}}
+:root{color-scheme:light;--bg:#f5f6fa;--card:#fff;--tx:#1c2030;--mu:#667085;--ln:#e4e7ee;--ac:#5b4bd6;--ok:#137a45;--okbg:#e3f6ec;--bad:#b42318;--badbg:#fde8e6}
 body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,sans-serif}main{max-width:46rem;margin:auto;padding:2rem 1rem}
 h1{margin:0 0 .3rem;font-size:1.6rem}h2{margin:0;font-size:1.1rem}p,dt,small{color:var(--mu)}
 section{background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:1.1rem 1.3rem;margin-top:1rem}
