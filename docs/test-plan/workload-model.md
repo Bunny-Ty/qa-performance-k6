@@ -31,7 +31,7 @@ The traffic split and user numbers are assumptions, as no production data is ava
 |---|---|---|---|
 | Smoke | 1 | Constant | 1 min |
 | Load | 20 | Ramp up 2 min, hold 5 min, ramp down 1 min | 8 min |
-| Stress | 20 to 200 | 20, 50, 100, 150, 200 users, 2 min per step, ramp down 1 min | 11 min |
+| Stress | 200 to 1000 | 200, 400, 600, 800, 1000 users, 2 min per step, ramp down 1 min | 11 min |
 | Spike | 10 to 100 | 10 users 1 min, jump to 100 in 10 s, hold 1 min, drop to 10 in 10 s, hold 2 min | 4 min 20 s |
 
 ## 4. Thresholds
@@ -45,3 +45,5 @@ The traffic split and user numbers are assumptions, as no production data is ava
 Stress: no pass or fail target. The breaking point is the first step where p95 exceeds 2000 ms or the error rate exceeds 5%. The test is aborted if the error rate exceeds 10%.
 
 Spike: error rate below 5% during the whole test, and p95 back under 500 ms within 1 minute after the peak ends.
+
+Stress steps were raised from 20-200 to 200-1000 users because the first run up to 200 users showed no degradation (p95 32 ms, 0% errors).
