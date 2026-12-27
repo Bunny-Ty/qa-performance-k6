@@ -1,6 +1,6 @@
 # Performance Test Plan: Toolshop
 
-Status: Draft
+Status: Final
 
 ## 1. Objective
 
@@ -51,7 +51,7 @@ The workload model and thresholds will be defined separately before the load tes
 ## 6. Test data
 
 - Fake data only
-- Test accounts are created at run time with example.com email addresses
+- Orders are placed as guests with example.com email addresses
 - Orders reduce product stock, so the database is reseeded before each load, stress and spike run
 
 ## 7. Tools and environment
